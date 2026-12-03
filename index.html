@@ -49,31 +49,38 @@ footer a { color: var(--mute); }
   <div class="btns"><a href="https://sehajr-singhs.github.io/papers/certifying-voltage-headroom.pdf">Paper</a><a class="ghost" href="https://github.com/sehajr-singhs/verified-voltage-control">Code</a><a class="ghost" href="full.html">Full write-up</a></div>
 </header>
 
-<figure><img src="assets/e2_traces.png" alt="Bus-22 voltage under a two-mode AI training load: fixed droop overshoots past 1.05 p.u. at each transition while the switching-reference controller stays inside the band."><figcaption>Bus 22 of the IEEE 33-bus feeder under a square-wave AI training load. Fixed-reference droop overshoots to 1.059 p.u. at every compute-to-communication transition. The switching-reference controller stays inside the &plusmn;5% band.</figcaption></figure>
+<figure><img src="assets/f_traces.png" alt="Bus-22 voltage in steady state: fixed droop overshoots past 1.05 pu at each transition, the switching-reference controller stays inside the band."><figcaption>Bus 22 of the IEEE 33-bus feeder under a square-wave AI training load, in steady state. Fixed-reference droop overshoots to about 1.059 pu at every compute-to-communication transition. The switching-reference controller stays inside &plusmn;5%.</figcaption></figure>
 
 <section>
   <h2>Summary</h2>
-  <p>An AI training campus steps its power by tens of percent every few seconds, because thousands of GPUs alternate between computing and waiting for gradients together. On a distribution feeder that square wave pushes bus voltages past the &plusmn;5% limit that interconnection agreements are written against.</p>
-  <p>A recent paper (Yan, Joswig-Jones, Zhang, Chen and Cui, <a href="https://arxiv.org/abs/2603.15588">arXiv:2603.15588</a>) fixes this with a droop controller whose voltage reference switches with the workload, and proves the tracking error contracts when 0 &lt; K &lt; 2X<sup>-1</sup>. This project verifies that guarantee exactly on the real feeder, then puts a small neural controller in the same loop and certifies it with CROWN for every voltage state in an operating box and every load across the full workload range, not a sampled subset.</p>
-  <div class="stats"><div class="stat"><b>1.059</b><span>p.u. peak with fixed droop, outside the band</span></div><div class="stat"><b>8.6&times;</b><span>less reactive effort with the switching reference</span></div><div class="stat"><b>0.99941</b><span>spectral radius of I &minus; XK on the real feeder</span></div><div class="stat"><b>0.04</b><span>p.u. box certified for the neural controller</span></div></div>
+  <p>An AI training campus steps its power by tens of percent every few seconds, because thousands of GPUs alternate between computing and waiting for gradients together. On a distribution feeder that square wave pushes bus voltages past the &plusmn;5% limit that interconnection agreements are written against, which is part of why utilities are slow to connect these campuses.</p>
+  <p>A recent paper (Yan, Joswig-Jones, Zhang, Chen and Cui, <a href="https://arxiv.org/abs/2603.15588">arXiv:2603.15588</a>) handles this with a droop controller whose voltage reference switches with the workload, and proves the tracking error contracts when 0 &lt; K &lt; 2X<sup>-1</sup>. This project verifies that guarantee exactly on the real feeder, then puts a small neural controller in the same loop and certifies it with CROWN for every voltage state in an operating box and every load across the workload range.</p>
+  <div class="stats"><div class="stat"><b>1.059</b><span>pu peak with fixed droop, outside the band</span></div><div class="stat"><b>8.6&times;</b><span>less reactive effort with the switching reference</span></div><div class="stat"><b>0.99941</b><span>spectral radius of I &minus; XK on the real feeder</span></div><div class="stat"><b>0.04</b><span>pu box certified for the neural controller</span></div></div>
 </section>
 
 <section>
-  <h2>Two kinds of certificate</h2>
-  <p><b>Exact, for the published controller.</b> The controller is piecewise affine, so in each workload mode the closed loop is linear and its safety is a spectral radius and a matrix sum rather than a search. On the IEEE 33-bus feeder the gain condition holds, &rho;(I &minus; XK) = 0.99941, and the closed-form envelope from the paper's Theorem 1 contains every trajectory of the linear closed loop, using 1.3% of it.</p>
-  <p><b>Bound propagation, for a neural controller.</b> A small MLP trained in the same setting is certified by CROWN and &alpha;-CROWN to keep every bus inside &plusmn;5% for all voltage states within 0.04 p.u. of nominal and all data-center loads across the compute-to-communication range, with a certified one-step contraction &gamma; = 0.61. Plain interval bound propagation certifies nothing, because its bound reaches &plusmn;1.3.</p><figure><img src="assets/e3_envelope.png" alt="Per-bus closed-form envelope containing every simulated trajectory."><figcaption>The Theorem 1 envelope (exact certificate) holds every trajectory of the linear closed loop.</figcaption></figure>
+  <h2>The setting</h2>
+  <figure><img src="assets/d_feeder.png" alt="Diagram: radial feeder from the substation to an AI campus at bus 22, with a local controller reading voltage and injecting reactive power."></figure><p>On a radial feeder the LinDistFlow model makes each bus voltage an affine function of the power injected along its path, v = Rp + Xq + 1, so reactive power injected at the campus can push the voltage back. The controller only sees its local voltage and has to act fast enough to follow a load that changes in seconds.</p>
 </section>
 <section>
-  <h2>Where the certificate stops</h2>
-  <p>Growing the box, CROWN certifies up to 0.041 p.u. and &alpha;-CROWN up to 0.042 p.u., while the empirical boundary is at 0.149 p.u. That gap is the honest conservativeness of sound bound propagation: everything inside the certified box is proven, and the rest is only sampled.</p><figure><img src="assets/e5_boundary.png" alt="Certified radius versus empirical safe radius."><figcaption>CROWN and &alpha;-CROWN certify to about 0.04 p.u.; sampling finds no violation until about 0.15 p.u.</figcaption></figure>
+  <h2>Two kinds of certificate</h2>
+  <figure><img src="assets/d_two_certs.png" alt="Two certificates: an exact one for the piecewise-affine published controller and a bound-propagation one for a neural controller."></figure><p>The published controller is piecewise affine, so in each workload mode the closed loop is a linear system and its safety is a calculation, not a search. A neural controller isn't, so its guarantee needs bound propagation: CROWN pushes linear upper and lower bounds through the network and one step of the feeder physics, over the whole box at once.</p>
+</section>
+<section>
+  <h2>The exact certificate</h2>
+  <figure><img src="assets/f_envelope.png" alt="Per-bus certified envelope versus worst simulated error."><figcaption>Per-bus envelope from the paper's Theorem 1 (bars) and the worst error any simulated trajectory reached (x). Every trajectory stays inside.</figcaption></figure><p>On the IEEE 33-bus feeder the gain condition holds and &rho;(I &minus; XK) = 0.99941. The closed-form envelope contains every trajectory of the linear closed loop and uses 1.3% of it at the tightest bus. It is tight at well-controlled buses and loose on the slow mode near the unit circle, which is why the neural side needs a different tool.</p>
+</section>
+<section>
+  <h2>The neural certificate</h2>
+  <figure><img src="assets/f_boundary.png" alt="Worst sampled one-step deviation versus box radius, with the certified and empirical boundaries."><figcaption>CROWN certifies the band up to a box radius of 0.041 pu (&alpha;-CROWN 0.042). Sampling finds no violation until 0.149 pu.</figcaption></figure><p>A small MLP trained in the same loop is certified by CROWN and &alpha;-CROWN to keep every bus inside &plusmn;5% for all voltage states within 0.04 pu of nominal and all data-center loads across the compute-to-communication range, with a certified one-step contraction &gamma; = 0.61 (0.59 in the communication phase). Plain interval bound propagation certifies nothing, because its bound reaches &plusmn;1.3. Everything inside the certified box is proven; the gap to 0.149 is only sampled.</p>
 </section>
 <section>
   <h2>Results</h2>
-  <table><tr><th>Experiment</th><th>Result</th></tr><tr><td>Fixed droop, two-mode load at bus 22</td><td>peaks at 1.059 p.u., 13.2 p.u. cumulative reactive action</td></tr><tr><td>Switching reference</td><td>max deviation 0.044, 1.5 p.u. reactive action (8.6&times; less)</td></tr><tr><td>Theorem 1 gain condition</td><td>holds, &rho;(I &minus; XK) = 0.99941</td></tr><tr><td>Envelope contains every trajectory</td><td>yes, uses 1.3% of it</td></tr><tr><td>Neural controller, certified band at r = 0.04</td><td>yes, bound 3.05&times; the empirical worst case</td></tr><tr><td>Certified boundary (CROWN / &alpha;-CROWN) vs empirical</td><td>0.041 / 0.042 vs 0.149</td></tr></table>
+  <table><tr><th>Scenario</th><th>Controller</th><th>Max deviation (steady)</th><th>Reactive effort</th><th>Steps outside band</th></tr><tr><td>one campus (bus 22)</td><td>fixed droop</td><td>0.0587</td><td>13.16</td><td>0.17%</td></tr><tr><td></td><td>switching, oracle</td><td>0.0429</td><td>0.0</td><td>0</td></tr><tr><td></td><td>switching, adaptive</td><td>0.0439</td><td>1.53</td><td>0</td></tr><tr><td>two campuses (buses 22, 25)</td><td>fixed droop</td><td>0.0611</td><td>34.64</td><td>0.27%</td></tr><tr><td></td><td>switching, oracle</td><td>0.0441</td><td>0.0</td><td>0</td></tr><tr><td></td><td>switching, adaptive</td><td><b>0.0538</b></td><td>8.21</td><td><b>0.006%</b></td></tr></table><p>Two honest caveats. With two campuses the adaptive switching controller does not fully hold the band (0.0538 pu, rare violations); only the oracle reference does. And the numbers above are steady state, after a 180-step warm-up: during start-up every controller leaves the band (fixed droop 7.6%, adaptive 8.75%), which the repository reports separately.</p>
 </section>
 <section>
   <h2>What this is not</h2>
-  <p>Simulation on a linearized (LinDistFlow) feeder with an idealized square-wave workload, not the paper's measured trace, and no hardware. The neural certificate is one-step band invariance and one-step contraction over an operating box, not a multi-step or global proof. The paper being verified is ground truth wherever this repo and the paper disagree.</p>
+  <p>Simulation on a linearized feeder with an idealized square-wave workload, not the paper's measured DGX trace, and no hardware. The neural certificate is one-step band invariance and contraction over an operating box, not a multi-step or global proof. The paper being verified is ground truth wherever this repository and the paper disagree.</p>
 </section>
 <section>
   <h2>Citation</h2>
@@ -85,6 +92,6 @@ footer a { color: var(--mute); }
 }</pre>
 </section>
 
-<footer>Every number is read from per-seed JSON in the repository. The controller and its Theorem 1 are from Yan et al., <a href="https://arxiv.org/abs/2603.15588">arXiv:2603.15588</a>.</footer>
+<footer>Every number and figure is read from the per-seed results in the repository. The controller and its Theorem 1 are from Yan et al., <a href="https://arxiv.org/abs/2603.15588">arXiv:2603.15588</a>.</footer>
 </div>
 </body></html>
